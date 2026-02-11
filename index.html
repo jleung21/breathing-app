@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Breath &mdash; Guided Breathing</title>
+  <style>
+    /* ===== CSS Custom Properties ===== */
+    :root {
+      --bg: #111113;
+      --bg-surface: #1a1a1e;
+      --text: #e8e8ea;
+      --text-light: #8a8a8f;
+      --text-dim: rgba(255, 255, 255, 0.5);
+      --border: #2a2a2f;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --max-width: 600px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --accent: #8B9E7C;
+    }
+
+    /* ===== Reset & Base ===== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    /* ===== App Container ===== */
+    .app {
+      width: 100%;
+      max-width: var(--max-width);
+      padding: 1.5rem 1.25rem 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100dvh;
+      position: relative;
+    }
+
+    /* ===== Header ===== */
+    .header {
+      text-align: center;
+      margin-bottom: 1.5rem;
+      width: 100%;
+      z-index: 10;
+      position: relative;
+    }
+
+    .header h1 {
+      font-size: 1.5rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: var(--text);
+    }
+
+    .header p {
+      font-size: 0.8125rem;
+      color: var(--text-light);
+      margin-top: 0.125rem;
+      font-weight: 400;
+    }
+
+    /* ===== Configuration Panel ===== */
+    .config-panel {
+      width: 100%;
+      background: var(--bg-surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      transition: max-height 0.5s ease, opacity 0.4s ease, margin 0.5s ease;
+      max-height: 800px;
+      opacity: 1;
+      margin-bottom: 1.5rem;
+      z-index: 10;
+      position: relative;
+    }
+
+    .config-panel.collapsed {
+      max-height: 0;
+      opacity: 0;
+      margin-bottom: 0;
+      pointer-events: none;
+    }
+
+    .config-inner {
+      padding: 1.25rem 1.5rem 1.5rem;
+    }
+
+    .config-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-light);
+      margin-bottom: 1rem;
+    }
+
+    /* Presets */
+    .presets {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      flex: 1;
+      min-width: 100px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-light);
+      font-family: var(--font);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .preset-btn:hover, .preset-btn:focus-visible {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(139, 158, 124, 0.1);
+    }
+
+    .preset-btn.active {
+      border-color: var(--accent);
+      background: rgba(139, 158, 124, 0.15);
+      color: var(--text);
+    }
+
+    .save-mine-btn {
+      border-style: dashed;
+      font-size: 0.75rem;
+    }
+
+    .save-mine-btn:hover, .save-mine-btn:focus-visible {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(139, 158, 124, 0.1);
+    }
+
+    .mine-sub {
+      display: block;
+      font-size: 0.625rem;
+      font-weight: 400;
+      color: var(--text-light);
+      margin-top: 1px;
+    }
+
+    /* Input Grid */
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .input-group.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .input-group label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-light);
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: var(--font);
+      font-size: 0.9375rem;
+      color: var(--text);
+      background: var(--bg);
+      transition: border-color 0.2s;
+      min-height: 44px;
+      -moz-appearance: textfield;
+    }
+
+    .input-group input::-webkit-outer-spin-button,
+    .input-group input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .input-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(139, 158, 124, 0.15);
+    }
+
+    /* ===== Breathing Circle Area ===== */
+    .breathing-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      position: relative;
+      min-height: 280px;
+      transition: all 0.5s ease;
+    }
+
+    .breathing-area.session-active {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      min-height: 100dvh;
+      background: var(--bg);
+    }
+
+    /* Canvas fills the breathing area */
+    #breathCanvas {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* Text overlay on the circle */
+    .circle-overlay {
+      position: absolute;
+      bottom: 30%;
+      left: 0;
+      right: 0;
+      text-align: center;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+
+    .circle-overlay.visible {
+      opacity: 1;
+    }
+
+    .phase-label {
+      font-size: 1.5rem;
+      font-weight: 300;
+      color: rgba(255, 255, 255, 0.7);
+      letter-spacing: 0.06em;
+      margin-bottom: 0.5rem;
+    }
+
+    .countdown {
+      font-size: 4rem;
+      font-weight: 200;
+      line-height: 1;
+      color: rgba(255, 255, 255, 0.5);
+      letter-spacing: -0.02em;
+    }
+
+    /* Session progress */
+    .session-progress {
+      position: absolute;
+      bottom: 10%;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 0.875rem;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    .session-progress.visible {
+      opacity: 1;
+    }
+
+    /* ===== Controls ===== */
+    .controls {
+      width: 100%;
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+      margin-top: 1.5rem;
+      flex-wrap: wrap;
+      z-index: 10;
+      position: relative;
+    }
+
+    .btn {
+      padding: 0.75rem 2rem;
+      border: none;
+      border-radius: 999px;
+      font-family: var(--font);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      min-height: 48px;
+      min-width: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(139, 158, 124, 0.25);
+    }
+
+    .btn-primary:hover {
+      background: #7A8E6B;
+      box-shadow: 0 6px 20px rgba(139, 158, 124, 0.35);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: #222226;
+      border-color: #3a3a40;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn.hidden {
+      display: none;
+    }
+
+    .controls.hidden {
+      display: none;
+    }
+
+    .controls-top {
+      margin-top: 0;
+      margin-bottom: 1rem;
+    }
+
+    /* Session controls float at bottom */
+    .controls-bottom {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      margin-top: 0;
+    }
+
+    /* ===== Completion Message ===== */
+    .completion {
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+      pointer-events: none;
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      z-index: 15;
+    }
+
+    .completion.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .completion h2 {
+      font-size: 1.5rem;
+      font-weight: 300;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    .completion p {
+      color: var(--text-light);
+      font-size: 0.9375rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 480px) {
+      .app {
+        padding: 1rem 1rem 1.5rem;
+      }
+
+      .header h1 {
+        font-size: 1.375rem;
+      }
+
+      .config-inner {
+        padding: 1rem 1.125rem 1.25rem;
+      }
+
+      .presets {
+        flex-direction: column;
+      }
+
+      .preset-btn {
+        min-width: unset;
+      }
+
+      .input-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 0.625rem;
+      }
+
+      .phase-label {
+        font-size: 1.25rem;
+      }
+
+      .countdown {
+        font-size: 3rem;
+      }
+    }
+
+    /* ===== Utility ===== */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="main">
+
+    <!-- Header -->
+    <header class="header">
+      <h1>Breathing</h1>
+      <p>Guided breathing exercise</p>
+    </header>
+
+    <!-- Configuration Panel -->
+    <section class="config-panel" id="configPanel" aria-label="Breathing pattern configuration">
+      <div class="config-inner">
+        <div class="config-title">Pattern</div>
+
+        <!-- Presets -->
+        <div class="presets" role="group" aria-label="Quick presets">
+          <button class="preset-btn" data-preset="box" aria-label="Box Breathing: 4-4-4-4 pattern">Box Breathing</button>
+          <button class="preset-btn" data-preset="calm" aria-label="Calm: 4-7-8 pattern">Calm (4-7-8)</button>
+          <button class="preset-btn" data-preset="energize" aria-label="Energize: 4-0-4-0 pattern">Energize</button>
+          <button class="preset-btn" data-preset="mine" id="mineBtn" aria-label="My custom breathing pattern">Mine</button>
+          <button class="preset-btn save-mine-btn hidden" id="saveMineBtn" aria-label="Save current values as My pattern">Save as Mine</button>
+        </div>
+
+        <!-- Inputs -->
+        <div class="input-grid">
+          <div class="input-group">
+            <label for="inhale">Inhale (sec)</label>
+            <input type="number" id="inhale" min="1" max="30" value="4" aria-label="Inhale duration in seconds">
+          </div>
+          <div class="input-group">
+            <label for="holdIn">Hold in (sec)</label>
+            <input type="number" id="holdIn" min="0" max="30" value="4" aria-label="Hold after inhale duration in seconds">
+          </div>
+          <div class="input-group">
+            <label for="exhale">Exhale (sec)</label>
+            <input type="number" id="exhale" min="1" max="30" value="4" aria-label="Exhale duration in seconds">
+          </div>
+          <div class="input-group">
+            <label for="holdOut">Hold out (sec)</label>
+            <input type="number" id="holdOut" min="0" max="30" value="4" aria-label="Hold after exhale duration in seconds">
+          </div>
+          <div class="input-group full-width">
+            <label for="duration">Session duration (min)</label>
+            <input type="number" id="duration" min="1" max="60" value="5" aria-label="Total session duration in minutes">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Start Control (above circle) -->
+    <div class="controls controls-top" id="controlsTop">
+      <button class="btn btn-primary" id="startBtn" aria-label="Start breathing session">Start Breathing</button>
+    </div>
+
+    <!-- Breathing Area -->
+    <div class="breathing-area" id="breathingArea" aria-live="polite">
+      <canvas id="breathCanvas" aria-hidden="true"></canvas>
+
+      <!-- Text overlay on circle -->
+      <div class="circle-overlay" id="circleOverlay">
+        <div class="phase-label" id="phaseLabel" aria-live="assertive"></div>
+        <div class="countdown" id="countdown" aria-live="off"></div>
+      </div>
+
+      <div class="session-progress" id="sessionProgress" aria-live="off"></div>
+
+      <!-- Completion overlay -->
+      <div class="completion" id="completion" role="alert">
+        <h2>Session Complete</h2>
+        <p>Well done. Take a moment to notice how you feel.</p>
+        <button class="btn btn-primary" id="restartBtn" aria-label="Start a new session">Breathe Again</button>
+      </div>
+    </div>
+
+    <!-- Session Controls (below circle, visible during session) -->
+    <div class="controls controls-bottom hidden" id="controlsBottom">
+      <button class="btn btn-primary" id="pauseBtn" aria-label="Pause session">Pause</button>
+      <button class="btn btn-secondary" id="stopBtn" aria-label="Stop session">Stop</button>
+    </div>
+
+  </div>
+
+  <script>
+    /* ===================================================================
+       Breath - Guided Breathing Exercise
+       Canvas-based concentric ring animation
+       =================================================================== */
+
+    // ---- DOM references ----
+    const $ = (id) => document.getElementById(id);
+    const configPanel = $('configPanel');
+    const breathingArea = $('breathingArea');
+    const canvas = $('breathCanvas');
+    const ctx = canvas.getContext('2d');
+    const circleOverlay = $('circleOverlay');
+    const phaseLabel = $('phaseLabel');
+    const countdownEl = $('countdown');
+    const sessionProgress = $('sessionProgress');
+    const completion = $('completion');
+    const controlsTop = $('controlsTop');
+    const controlsBottom = $('controlsBottom');
+    const startBtn = $('startBtn');
+    const pauseBtn = $('pauseBtn');
+    const stopBtn = $('stopBtn');
+    const restartBtn = $('restartBtn');
+
+    // Input elements
+    const inputs = {
+      inhale: $('inhale'),
+      holdIn: $('holdIn'),
+      exhale: $('exhale'),
+      holdOut: $('holdOut'),
+      duration: $('duration'),
+    };
+
+    // ---- Presets ----
+    const PRESETS = {
+      box:      { inhale: 4, holdIn: 4, exhale: 4, holdOut: 4 },
+      calm:     { inhale: 4, holdIn: 7, exhale: 8, holdOut: 0 },
+      energize: { inhale: 4, holdIn: 0, exhale: 4, holdOut: 0 },
+    };
+
+    // ---- Phase color palettes (concentric ring bands, dark to light) ----
+    // Each phase has a base hue; rings graduate from dark to light
+    const PHASE_PALETTES = {
+      inhale:  { h: 214, s: 42, lBase: 22, lRange: 42 }, // soft blue (#6B9BD1)
+      holdIn:  { h: 180, s: 35, lBase: 22, lRange: 38 }, // calming teal (#5FB3B3)
+      exhale:  { h: 265, s: 35, lBase: 24, lRange: 38 }, // warm purple/lavender (#A18CD1)
+      holdOut: { h: 140, s: 18, lBase: 22, lRange: 32 }, // neutral sage (#A5B8AF)
+    };
+
+    const NUM_RINGS = 8;
+
+    // ---- Phase definitions ----
+    const PHASES = [
+      { key: 'inhale',  label: 'Breathe In',  field: 'inhale',  scaleFrom: 0.45, scaleTo: 1.0  },
+      { key: 'holdIn',  label: 'Hold',         field: 'holdIn',  scaleFrom: 1.0,  scaleTo: 1.0  },
+      { key: 'exhale',  label: 'Breathe Out',  field: 'exhale',  scaleFrom: 1.0,  scaleTo: 0.45 },
+      { key: 'holdOut', label: 'Rest',          field: 'holdOut', scaleFrom: 0.45, scaleTo: 0.45 },
+    ];
+
+    // ---- State ----
+    let state = {
+      running: false,
+      paused: false,
+      phaseIndex: 0,
+      phaseElapsed: 0,
+      totalElapsed: 0,
+      totalDuration: 0,
+      lastTick: 0,
+      animFrameId: null,
+      settings: null,
+      // For smooth palette blending
+      currentPalette: { ...PHASE_PALETTES.inhale },
+    };
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ---- Canvas sizing ----
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const area = breathingArea;
+      const w = area.clientWidth;
+      const h = area.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // ---- Settings persistence ----
+    const STORAGE_KEY = 'breath-settings';
+
+    function saveSettings() {
+      const settings = {};
+      for (const [key, el] of Object.entries(inputs)) {
+        settings[key] = Number(el.value);
+      }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) {}
+    }
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const settings = JSON.parse(raw);
+        for (const [key, el] of Object.entries(inputs)) {
+          if (settings[key] != null) el.value = settings[key];
+        }
+      } catch (e) {}
+    }
+
+    // ---- Helpers ----
+    function clampInput(el) {
+      const min = Number(el.min), max = Number(el.max);
+      let val = Math.round(Number(el.value));
+      if (isNaN(val)) val = min;
+      val = Math.max(min, Math.min(max, val));
+      el.value = val;
+      return val;
+    }
+
+    function getSettings() {
+      const s = {};
+      for (const [key, el] of Object.entries(inputs)) s[key] = clampInput(el);
+      return s;
+    }
+
+    function formatTime(totalSeconds) {
+      const m = Math.floor(totalSeconds / 60);
+      const s = Math.floor(totalSeconds % 60);
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function getPhaseDuration(phaseIndex, settings) {
+      return settings[PHASES[phaseIndex].field] * 1000;
+    }
+
+    function easeInOut(t) {
+      return t < 0.5
+        ? 4 * t * t * t
+        : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    // ---- Palette interpolation ----
+    function lerpPalette(a, b, t) {
+      // Handle hue wrapping
+      let dh = b.h - a.h;
+      if (dh > 180) dh -= 360;
+      if (dh < -180) dh += 360;
+      return {
+        h: (a.h + dh * t + 360) % 360,
+        s: a.s + (b.s - a.s) * t,
+        lBase: a.lBase + (b.lBase - a.lBase) * t,
+        lRange: a.lRange + (b.lRange - a.lRange) * t,
+      };
+    }
+
+    // ---- Draw concentric rings ----
+    function drawCircle(scale, palette) {
+      const w = canvas.style.width ? parseInt(canvas.style.width) : canvas.width;
+      const h = canvas.style.height ? parseInt(canvas.style.height) : canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Circle center is at bottom-center of canvas, offset up so ~60% visible
+      const cx = w / 2;
+      const maxRadius = Math.max(w, h) * 0.85;
+      const radius = maxRadius * scale;
+      const cy = h + radius * 0.15;
+
+      // Position the overlay text relative to the circle
+      const overlayY = cy - radius * 0.55;
+      const bottomPct = ((h - overlayY) / h * 100);
+      circleOverlay.style.bottom = bottomPct + '%';
+
+      // Draw rings from outermost to innermost
+      for (let i = 0; i < NUM_RINGS; i++) {
+        const t = i / (NUM_RINGS - 1); // 0 = outermost, 1 = innermost
+        const ringRadius = radius * (1 - t * 0.65);
+        // Lightness graduates from dark (outer) to light (inner)
+        const l = palette.lBase + palette.lRange * t;
+        const s = palette.s + t * 8; // slightly more saturated toward center
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(0, ringRadius), 0, Math.PI * 2);
+        ctx.fillStyle = `hsl(${palette.h}, ${s}%, ${l}%)`;
+        ctx.fill();
+      }
+    }
+
+    // ---- "Mine" custom preset ----
+    const MINE_STORAGE_KEY = 'breath-mine-preset';
+    const mineBtn = $('mineBtn');
+    const saveMineBtn = $('saveMineBtn');
+
+    function loadMinePreset() {
+      try {
+        const raw = localStorage.getItem(MINE_STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) { return null; }
+    }
+
+    function saveMinePreset() {
+      const preset = {};
+      for (const key of ['inhale', 'holdIn', 'exhale', 'holdOut']) {
+        preset[key] = clampInput(inputs[key]);
+      }
+      try { localStorage.setItem(MINE_STORAGE_KEY, JSON.stringify(preset)); } catch (e) {}
+      updateMineBtnLabel();
+      return preset;
+    }
+
+    function updateMineBtnLabel() {
+      const mine = loadMinePreset();
+      if (mine) {
+        mineBtn.innerHTML = `Mine <span class="mine-sub">${mine.inhale}-${mine.holdIn}-${mine.exhale}-${mine.holdOut}</span>`;
+        mineBtn.setAttribute('aria-label', `My custom pattern: ${mine.inhale}-${mine.holdIn}-${mine.exhale}-${mine.holdOut}`);
+      } else {
+        mineBtn.textContent = 'Mine';
+        mineBtn.setAttribute('aria-label', 'My custom breathing pattern (not yet saved)');
+      }
+    }
+
+    function updateSaveMineVisibility() {
+      saveMineBtn.classList.remove('hidden');
+    }
+
+    // ---- Preset buttons ----
+    document.querySelectorAll('.preset-btn:not(.save-mine-btn)').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const presetKey = btn.dataset.preset;
+
+        if (presetKey === 'mine') {
+          const mine = loadMinePreset();
+          if (mine) {
+            for (const [key, val] of Object.entries(mine)) {
+              if (inputs[key]) inputs[key].value = val;
+            }
+            document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            saveMineBtn.classList.add('hidden');
+            saveSettings();
+          } else {
+            updateSaveMineVisibility();
+          }
+          return;
+        }
+
+        const preset = PRESETS[presetKey];
+        if (!preset) return;
+        for (const [key, val] of Object.entries(preset)) {
+          if (inputs[key]) inputs[key].value = val;
+        }
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        saveMineBtn.classList.add('hidden');
+        saveSettings();
+      });
+    });
+
+    saveMineBtn.addEventListener('click', () => {
+      saveMinePreset();
+      document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+      mineBtn.classList.add('active');
+      saveMineBtn.classList.add('hidden');
+      saveSettings();
+    });
+
+    for (const el of Object.values(inputs)) {
+      el.addEventListener('change', () => {
+        clampInput(el);
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+        updateSaveMineVisibility();
+        saveSettings();
+      });
+    }
+
+    // ---- Session Control ----
+    function startSession() {
+      const settings = getSettings();
+      const cycleDuration = (settings.inhale + settings.holdIn + settings.exhale + settings.holdOut) * 1000;
+      if (cycleDuration === 0) return;
+
+      state.running = true;
+      state.paused = false;
+      state.phaseIndex = 0;
+      state.phaseElapsed = 0;
+      state.totalElapsed = 0;
+      state.totalDuration = settings.duration * 60 * 1000;
+      state.settings = settings;
+      state.lastTick = performance.now();
+      state.currentPalette = { ...PHASE_PALETTES[PHASES[0].key] };
+
+      skipZeroPhases();
+
+      // UI updates
+      configPanel.classList.add('collapsed');
+      breathingArea.classList.add('session-active');
+      completion.classList.remove('visible');
+      controlsTop.classList.add('hidden');
+      controlsBottom.classList.remove('hidden');
+      pauseBtn.textContent = 'Pause';
+      pauseBtn.setAttribute('aria-label', 'Pause session');
+
+      circleOverlay.classList.add('visible');
+      sessionProgress.classList.add('visible');
+      updatePhaseLabel();
+
+      // Resize canvas for the new fullscreen layout
+      requestAnimationFrame(() => {
+        resizeCanvas();
+        state.animFrameId = requestAnimationFrame(tick);
+      });
+    }
+
+    function pauseSession() {
+      if (!state.running) return;
+      state.paused = !state.paused;
+      if (state.paused) {
+        pauseBtn.textContent = 'Resume';
+        pauseBtn.setAttribute('aria-label', 'Resume session');
+        cancelAnimationFrame(state.animFrameId);
+      } else {
+        pauseBtn.textContent = 'Pause';
+        pauseBtn.setAttribute('aria-label', 'Pause session');
+        state.lastTick = performance.now();
+        state.animFrameId = requestAnimationFrame(tick);
+      }
+    }
+
+    function stopSession() {
+      state.running = false;
+      state.paused = false;
+      cancelAnimationFrame(state.animFrameId);
+      resetUI();
+    }
+
+    function completeSession() {
+      state.running = false;
+      state.paused = false;
+      cancelAnimationFrame(state.animFrameId);
+
+      circleOverlay.classList.remove('visible');
+      sessionProgress.classList.remove('visible');
+      controlsBottom.classList.add('hidden');
+      completion.classList.add('visible');
+
+      // Draw a small resting circle
+      drawCircle(0.35, PHASE_PALETTES.inhale);
+    }
+
+    function resetUI() {
+      configPanel.classList.remove('collapsed');
+      breathingArea.classList.remove('session-active');
+      completion.classList.remove('visible');
+      controlsTop.classList.remove('hidden');
+      controlsBottom.classList.add('hidden');
+
+      circleOverlay.classList.remove('visible');
+      phaseLabel.textContent = '';
+      countdownEl.textContent = '';
+      sessionProgress.classList.remove('visible');
+      sessionProgress.textContent = '';
+      state.currentPalette = { ...PHASE_PALETTES.inhale };
+
+      // Resize and draw idle circle
+      requestAnimationFrame(() => {
+        resizeCanvas();
+        drawCircle(0.35, PHASE_PALETTES.inhale);
+      });
+    }
+
+    function skipZeroPhases() {
+      let attempts = 0;
+      while (attempts < 4) {
+        if (getPhaseDuration(state.phaseIndex, state.settings) > 0) return;
+        state.phaseIndex = (state.phaseIndex + 1) % PHASES.length;
+        attempts++;
+      }
+    }
+
+    function updatePhaseLabel() {
+      phaseLabel.textContent = PHASES[state.phaseIndex].label;
+    }
+
+    // ---- Animation Loop ----
+    function tick(now) {
+      if (!state.running || state.paused) return;
+
+      const dt = now - state.lastTick;
+      state.lastTick = now;
+      state.phaseElapsed += dt;
+      state.totalElapsed += dt;
+
+      if (state.totalElapsed >= state.totalDuration) {
+        completeSession();
+        return;
+      }
+
+      const phaseDuration = getPhaseDuration(state.phaseIndex, state.settings);
+      const phase = PHASES[state.phaseIndex];
+
+      // Phase transition
+      if (state.phaseElapsed >= phaseDuration) {
+        state.currentPalette = { ...PHASE_PALETTES[phase.key] };
+        state.phaseElapsed = 0;
+        state.phaseIndex = (state.phaseIndex + 1) % PHASES.length;
+        skipZeroPhases();
+        updatePhaseLabel();
+        state.animFrameId = requestAnimationFrame(tick);
+        return;
+      }
+
+      const progress = Math.min(state.phaseElapsed / phaseDuration, 1);
+      const easedProgress = prefersReducedMotion ? progress : easeInOut(progress);
+
+      // Scale
+      let scale = phase.scaleFrom + (phase.scaleTo - phase.scaleFrom) * easedProgress;
+
+      // Subtle pulse during holds
+      if (phase.key === 'holdIn' || phase.key === 'holdOut') {
+        scale += Math.sin(progress * Math.PI * 2 * 1.5) * 0.012;
+      }
+
+      // Smooth palette blend
+      const targetPalette = PHASE_PALETTES[phase.key];
+      const colorT = Math.min(progress / 0.35, 1);
+      const smoothColorT = easeInOut(colorT);
+      const palette = lerpPalette(state.currentPalette, targetPalette, smoothColorT);
+
+      if (colorT >= 1) {
+        state.currentPalette = { ...targetPalette };
+      }
+
+      // Draw
+      drawCircle(scale, palette);
+
+      // Update text
+      const remaining = Math.ceil((phaseDuration - state.phaseElapsed) / 1000);
+      countdownEl.textContent = remaining;
+
+      const elapsedSec = Math.floor(state.totalElapsed / 1000);
+      const totalSec = Math.floor(state.totalDuration / 1000);
+      sessionProgress.textContent = `${formatTime(elapsedSec)} / ${formatTime(totalSec)}`;
+
+      state.animFrameId = requestAnimationFrame(tick);
+    }
+
+    // ---- Event Listeners ----
+    startBtn.addEventListener('click', startSession);
+    pauseBtn.addEventListener('click', pauseSession);
+    stopBtn.addEventListener('click', stopSession);
+    restartBtn.addEventListener('click', () => {
+      resetUI();
+      setTimeout(startSession, 100);
+    });
+
+    // ---- Init ----
+    loadSettings();
+    updateMineBtnLabel();
+    requestAnimationFrame(() => {
+      resizeCanvas();
+      drawCircle(0.35, PHASE_PALETTES.inhale);
+    });
+  </script>
+</body>
+</html>
